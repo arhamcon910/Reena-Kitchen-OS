@@ -8,6 +8,6 @@ export class LoginDto {
 
   @ApiProperty({ example: 'StrongPass123!' })
   @IsString()
-  @MinLength(8)
+  @MinLength(1)
   password: string;
 }

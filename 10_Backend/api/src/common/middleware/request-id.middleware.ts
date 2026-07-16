@@ -1,8 +1,8 @@
-import { Injectable, NestMiddleware, Logger } from "@nestjs/common";
-import { Request, Response, NextFunction } from "express";
-import { v4 as uuidv4 } from "uuid";
+import { Injectable, NestMiddleware, Logger } from '@nestjs/common';
+import { Request, Response, NextFunction } from 'express';
+import { v4 as uuidv4 } from 'uuid';
 
-declare module "express" {
+declare module 'express' {
   interface Request {
     id?: string;
   }
@@ -22,16 +22,18 @@ declare module "express" {
  */
 @Injectable()
 export class RequestIdMiddleware implements NestMiddleware {
-  private readonly logger = new Logger("RequestId");
+  private readonly logger = new Logger('RequestId');
 
   use(req: Request, res: Response, next: NextFunction) {
-    const incoming = req.headers["x-request-id"];
+    const incoming = req.headers['x-request-id'];
     const requestId =
       req.id ||
-      (typeof incoming === "string" && incoming.length > 0 ? incoming : uuidv4());
+      (typeof incoming === 'string' && incoming.length > 0
+        ? incoming
+        : uuidv4());
 
     req.id = requestId;
-    res.setHeader("X-Request-Id", requestId);
+    res.setHeader('X-Request-Id', requestId);
 
     this.logger.log(`[${requestId}] ${req.method} ${req.originalUrl}`);
     next();

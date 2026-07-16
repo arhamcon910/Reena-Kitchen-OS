@@ -1,6 +1,7 @@
 // REENA AI Kitchen - Prisma Schema
 // Sprint S003 - PostgreSQL
 // PKG-0005 - Enterprise Authentication Platform: Session, tokens, audit, RBAC fields added
+// PKG-0006 - Organization & Multi-Tenancy: Organization, membership, invitations added
 
 generator client {
   provider = "prisma-client-js"
@@ -28,6 +29,41 @@ enum AuditEventType {
   EMAIL_VERIFIED
   ACCOUNT_LOCKED
   TOKEN_REPLAY_DETECTED
+  ORGANIZATION_CREATED
+  ORGANIZATION_UPDATED
+  ORGANIZATION_DELETED
+  INVITATION_SENT
+  INVITATION_ACCEPTED
+  INVITATION_REJECTED
+  MEMBER_REMOVED
+  ORGANIZATION_SWITCHED
+}
+
+enum OrgStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum OrgRole {
+  OWNER
+  ADMIN
+  MANAGER
+  MEMBER
+  VIEWER
+}
+
+enum MeasurementUnits {
+  METRIC
+  IMPERIAL
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
 }
 
 model User {
@@ -49,12 +85,13 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
   auditEvents             AuditEvent[]
+  organizationMemberships OrganizationMember[]
 
   @@map("users")
 }
 
 /// A Session represents one logged-in device/client. It IS the refresh token
-/// record: `currentTokenHash` is the bcrypt hash of the refresh token the
+/// record: `currentTokenHash` is the SHA-256 hash of the refresh token the
 /// client currently holds. `previousTokenHash` retains the immediately prior
 /// hash so a replayed (already-rotated-out) token can be detected and the
 /// whole session revoked, rather than silently accepted or silently rejected.
@@ -124,4 +161,80 @@ model AuditEvent {
   @@index([userId])
   @@index([type])
   @@map("audit_events")
+}
+
+model Organization {
+  id       String    @id @default(cuid())
+  name     String
+  code     String    @unique
+  logo     String?
+  status   OrgStatus @default(ACTIVE)
+  timezone String    @default("UTC")
+  currency String    @default("USD")
+  language String    @default("en")
+
+  createdBy String  @map("created_by")
+  updatedBy String? @map("updated_by")
+
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  settings    OrganizationSettings?
+  members     OrganizationMember[]
+  invitations OrganizationInvitation[]
+
+  @@map("organizations")
+}
+
+model OrganizationSettings {
+  id             String @id @default(cuid())
+  organizationId String @unique @map("organization_id")
+
+  theme                   String           @default("light")
+  dateFormat              String           @default("YYYY-MM-DD") @map("date_format")
+  timeFormat              String           @default("24h") @map("time_format")
+  measurementUnits        MeasurementUnits @default(METRIC) @map("measurement_units")
+  notificationPreferences Json             @default("{}") @map("notification_preferences")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("organization_settings")
+}
+
+model OrganizationMember {
+  id             String  @id @default(cuid())
+  organizationId String  @map("organization_id")
+  userId         String  @map("user_id")
+  role           OrgRole @default(MEMBER)
+  invitedBy      String? @map("invited_by")
+
+  joinedAt DateTime @default(now()) @map("joined_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("organization_members")
+}
+
+model OrganizationInvitation {
+  id             String           @id @default(cuid())
+  organizationId String           @map("organization_id")
+  email          String
+  role           OrgRole          @default(MEMBER)
+  tokenHash      String           @unique @map("token_hash")
+  status         InvitationStatus @default(PENDING)
+  invitedBy      String           @map("invited_by")
+
+  expiresAt    DateTime  @map("expires_at")
+  respondedAt  DateTime? @map("responded_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([email])
+  @@map("organization_invitations")
 }

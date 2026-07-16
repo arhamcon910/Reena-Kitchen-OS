@@ -7,9 +7,11 @@ import { HealthModule } from './modules/health/health.module';
 import { CommonModule } from './common/common.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { OrganizationsModule } from './organizations/organizations.module';
 import { envValidationSchema } from './config/env.validation';
 import configuration from './config/configuration';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
+import { TenantMiddleware } from './organizations/middleware/tenant.middleware';
 
 @Module({
   imports: [
@@ -33,6 +35,7 @@ import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
     CommonModule,
     AuthModule,
     UsersModule,
+    OrganizationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
@@ -40,5 +43,10 @@ import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(RequestIdMiddleware).forRoutes('*');
+    // Resolves req.organization/req.organizationId for any route that
+    // supplies an :organizationId param or X-Organization-Id header.
+    // Enforcement (membership, org status) is TenantGuard's job, applied
+    // per-route in OrganizationsController.
+    consumer.apply(TenantMiddleware).forRoutes('*');
   }
 }

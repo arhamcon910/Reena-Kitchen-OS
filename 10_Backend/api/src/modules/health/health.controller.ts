@@ -71,7 +71,6 @@ export class HealthController {
   @ApiServiceUnavailableResponse({ description: 'Database is unreachable' })
   async ready(): Promise<HealthPayload> {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
       await this.prisma.$queryRaw<unknown[]>`SELECT 1`;
       return this.snapshot('ok');
     } catch {

@@ -1,7 +1,7 @@
-import { Params } from "nestjs-pino";
-import { IncomingMessage, ServerResponse } from "http";
-import { LevelWithSilent } from "pino";
-import { randomUUID } from "crypto";
+import { Params } from 'nestjs-pino';
+import { IncomingMessage, ServerResponse } from 'http';
+import { LevelWithSilent } from 'pino';
+import { randomUUID } from 'crypto';
 
 type ReqWithId = IncomingMessage & { id?: string };
 
@@ -17,17 +17,17 @@ type ReqWithId = IncomingMessage & { id?: string };
  * - Log level configurable via LOG_LEVEL.
  */
 export function createPinoConfig(): Params {
-  const nodeEnv = process.env.NODE_ENV || "development";
-  const logLevel = process.env.LOG_LEVEL || "info";
-  const isDev = nodeEnv === "development";
+  const nodeEnv = process.env.NODE_ENV || 'development';
+  const logLevel = process.env.LOG_LEVEL || 'info';
+  const isDev = nodeEnv === 'development';
 
   return {
     pinoHttp: {
       level: logLevel,
       genReqId: (req: ReqWithId): string => {
         if (req.id) return req.id;
-        const header = req.headers["x-request-id"];
-        if (typeof header === "string" && header.length > 0) return header;
+        const header = req.headers['x-request-id'];
+        if (typeof header === 'string' && header.length > 0) return header;
         return randomUUID();
       },
       customProps: (req: ReqWithId) => ({
@@ -35,12 +35,12 @@ export function createPinoConfig(): Params {
       }),
       transport: isDev
         ? {
-            target: "pino-pretty",
+            target: 'pino-pretty',
             options: {
               colorize: true,
               singleLine: true,
-              translateTime: "SYS:standard",
-              ignore: "pid,hostname",
+              translateTime: 'SYS:standard',
+              ignore: 'pid,hostname',
             },
           }
         : undefined,
@@ -49,19 +49,22 @@ export function createPinoConfig(): Params {
         res: ServerResponse,
         err?: Error,
       ): LevelWithSilent => {
-        if (err || res.statusCode >= 500) return "error";
-        if (res.statusCode >= 400) return "warn";
-        return "info";
+        if (err || res.statusCode >= 500) return 'error';
+        if (res.statusCode >= 400) return 'warn';
+        return 'info';
       },
-      customSuccessMessage: (req: IncomingMessage, res: ServerResponse): string => {
-        return `${req.method ?? ""} ${req.url ?? ""} completed with ${res.statusCode}`;
+      customSuccessMessage: (
+        req: IncomingMessage,
+        res: ServerResponse,
+      ): string => {
+        return `${req.method ?? ''} ${req.url ?? ''} completed with ${res.statusCode}`;
       },
       customErrorMessage: (
         req: IncomingMessage,
         res: ServerResponse,
         err: Error,
       ): string => {
-        return `${req.method ?? ""} ${req.url ?? ""} failed with ${res.statusCode}: ${err.message}`;
+        return `${req.method ?? ''} ${req.url ?? ''} failed with ${res.statusCode}: ${err.message}`;
       },
       serializers: {
         req: (req: ReqWithId & { remoteAddress?: string }) => ({
@@ -69,7 +72,7 @@ export function createPinoConfig(): Params {
           url: req.url,
           id: req.id,
           headers: {
-            "user-agent": req.headers?.["user-agent"],
+            'user-agent': req.headers?.['user-agent'],
           },
           remoteAddress: req.remoteAddress,
         }),

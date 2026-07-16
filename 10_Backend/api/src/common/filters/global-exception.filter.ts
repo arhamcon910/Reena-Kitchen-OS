@@ -5,8 +5,8 @@ import {
   HttpException,
   HttpStatus,
   Logger,
-} from "@nestjs/common";
-import { Request, Response } from "express";
+} from '@nestjs/common';
+import { Request, Response } from 'express';
 
 interface ErrorResponseBody {
   statusCode: number;
@@ -23,7 +23,7 @@ interface ErrorResponseBody {
  */
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
-  private readonly logger = new Logger("ExceptionFilter");
+  private readonly logger = new Logger('ExceptionFilter');
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
@@ -39,11 +39,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const exceptionResponse =
       exception instanceof HttpException ? exception.getResponse() : null;
 
-    let message: string | string[] = "Internal server error";
+    let message: string | string[] = 'Internal server error';
     if (
       exceptionResponse &&
-      typeof exceptionResponse === "object" &&
-      "message" in exceptionResponse
+      typeof exceptionResponse === 'object' &&
+      'message' in exceptionResponse
     ) {
       message = (exceptionResponse as { message: string | string[] }).message;
     } else if (exception instanceof HttpException) {

@@ -1,21 +1,25 @@
-import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
-import { ConfigModule } from "@nestjs/config";
-import { AppController } from "./app.controller";
-import { AppService } from "./app.service";
-import { PrismaModule } from "./prisma/prisma.module";
-import { HealthModule } from "./health/health.module";
-import { CommonModule } from "./common/common.module";
-import { AuthModule } from "./auth/auth.module";
-import { UsersModule } from "./users/users.module";
-import { envValidationSchema } from "./config/env.validation";
-import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { PrismaModule } from './prisma/prisma.module';
+import { HealthModule } from './modules/health/health.module';
+import { CommonModule } from './common/common.module';
+import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './users/users.module';
+import { envValidationSchema } from './config/env.validation';
+import configuration from './config/configuration';
+import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 
 @Module({
   imports: [
-    // Config — global, reads from .env, validated with Joi at startup
+    // Config ï¿½ global, reads from .env, validated with Joi at startup.
+    // `load` registers the typed app/database/logging config namespaces
+    // (PKG-0004) alongside the existing flat env access.
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: ".env",
+      envFilePath: '.env',
+      load: configuration,
       validationSchema: envValidationSchema,
       validationOptions: {
         allowUnknown: true,
@@ -25,7 +29,7 @@ import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
     // Database
     PrismaModule,
     // Feature modules
-    HealthModule,
+    HealthModule, // src/modules/health (PKG-0004) ï¿½ replaces the old src/health module
     CommonModule,
     AuthModule,
     UsersModule,
@@ -35,6 +39,6 @@ import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RequestIdMiddleware).forRoutes("*");
+    consumer.apply(RequestIdMiddleware).forRoutes('*');
   }
 }

@@ -1,13 +1,20 @@
-import { Global, Module } from "@nestjs/common";
-import { APP_GUARD } from "@nestjs/core";
-import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
-import { ConfigModule, ConfigService } from "@nestjs/config";
+import { Global, Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { LoggerModule } from 'nestjs-pino';
+import { AppConfigService } from '../config/app-config.service';
+import { createPinoConfig } from '../config/logger/pino-logger.config';
 
 /**
- * CommonModule — shared utilities, guards, interceptors, decorators.
+ * CommonModule ï¿½ shared utilities, guards, interceptors, decorators.
  * Marked @Global so it is available without importing everywhere.
  *
- * Registers global rate limiting via @nestjs/throttler.
+ * Registers:
+ * - Global rate limiting via @nestjs/throttler (PKG-0003).
+ * - AppConfigService ï¿½ typed configuration access (PKG-0004).
+ * - LoggerModule (nestjs-pino) ï¿½ structured logging (PKG-0004).
+ *
  * Business logic added Sprint S002+.
  */
 @Global()
@@ -19,19 +26,23 @@ import { ConfigModule, ConfigService } from "@nestjs/config";
       useFactory: (config: ConfigService) => ({
         throttlers: [
           {
-            ttl: config.get<number>("THROTTLE_TTL", 60) * 1000,
-            limit: config.get<number>("THROTTLE_LIMIT", 100),
+            ttl: config.get<number>('app.throttleTtl', 60) * 1000,
+            limit: config.get<number>('app.throttleLimit', 100),
           },
         ],
       }),
     }),
+    LoggerModule.forRootAsync({
+      useFactory: createPinoConfig,
+    }),
   ],
   providers: [
+    AppConfigService,
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
     },
   ],
-  exports: [],
+  exports: [AppConfigService],
 })
 export class CommonModule {}

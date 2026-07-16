@@ -1,32 +1,36 @@
-import { NestFactory } from "@nestjs/core";
-import { ValidationPipe, Logger } from "@nestjs/common";
-import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
-import { ConfigService } from "@nestjs/config";
-import helmet from "helmet";
-import { AppModule } from "./app.module";
-import { GlobalExceptionFilter } from "./common/filters/global-exception.filter";
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Logger } from 'nestjs-pino';
+import helmet from 'helmet';
+import { AppModule } from './app.module';
+import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
+import { AppConfigService } from './config/app-config.service';
+import { setupSwagger } from './config/swagger.config';
 
-async function bootstrap() {
-  const logger = new Logger("Bootstrap");
-  const app = await NestFactory.create(AppModule);
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
 
-  const configService = app.get(ConfigService);
-  const port = configService.get<number>("PORT", 3000);
-  const nodeEnv = configService.get<string>("NODE_ENV", "development");
+  // -- Structured logging (nestjs-pino) -------------------------------------
+  const logger = app.get(Logger);
+  app.useLogger(logger);
 
-  // -- Security headers ----------------------------------------------------
+  const config = app.get(AppConfigService);
+
+  // -- Security headers ------------------------------------------------------
   app.use(helmet());
 
-  // -- CORS (from environment) ---------------------------------------------
-  const corsOrigin = configService.get<string>("CORS_ORIGIN", "*");
+  // -- CORS (from environment) ------------------------------------------------
+  const corsOrigin = config.corsOrigin;
   app.enableCors({
-    origin: corsOrigin === "*" ? true : corsOrigin.split(",").map((o) => o.trim()),
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+    origin:
+      corsOrigin === '*' ? true : corsOrigin.split(',').map((o) => o.trim()),
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
     credentials: true,
   });
 
-  // -- Global validation ----------------------------------------------------
+  // -- Global validation -------------------------------------------------------
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -35,48 +39,32 @@ async function bootstrap() {
     }),
   );
 
-  // -- Global exception filter ---------------------------------------------
+  // -- Global exception filter -------------------------------------------------
   app.useGlobalFilters(new GlobalExceptionFilter());
 
-  // -- Swagger --------------------------------------------------------------
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle("REENA API")
-    .setDescription(
-      "REENA AI Household Operating System — Backend API\n\n" +
-        "Sprint S001 · PKG-0003 · Security Foundation",
-    )
-    .setVersion("1.0.0")
-    .addBearerAuth(
-      { type: "http", scheme: "bearer", bearerFormat: "JWT" },
-      "JWT",
-    )
-    .build();
+  // -- Swagger (src/config/swagger.config.ts) -----------------------------------
+  setupSwagger(app, app.get(ConfigService));
 
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup("api/docs", app, document, {
-    swaggerOptions: { persistAuthorization: true },
-  });
-
-  // -- Start ----------------------------------------------------------------
-  await app.listen(port);
-  logger.log(`Environment: ${nodeEnv}`);
+  // -- Start ---------------------------------------------------------------------
+  await app.listen(config.port, config.host);
+  logger.log(`Environment: ${config.nodeEnv}`);
+  logger.log(`Version: ${config.version}`);
+  logger.log(`Log level: ${config.logLevel}`);
   logger.log(`CORS origin: ${corsOrigin}`);
-  logger.log(`Application running on http://localhost:${port}`);
-  logger.log(`Health check: http://localhost:${port}/health`);
-  logger.log(`Swagger docs: http://localhost:${port}/api/docs`);
+  logger.log(`Application running on http://${config.host}:${config.port}`);
+  logger.log(`Health check: http://${config.host}:${config.port}/health`);
+  logger.log(`Swagger docs: http://${config.host}:${config.port}/api/docs`);
 
-  // -- Graceful shutdown ----------------------------------------------------
-  process.on("SIGTERM", async () => {
-    logger.log("SIGTERM received — shutting down gracefully...");
-    await app.close();
-    process.exit(0);
+  // -- Graceful shutdown -----------------------------------------------------------
+  process.on('SIGTERM', () => {
+    logger.log('SIGTERM received ï¿½ shutting down gracefully...');
+    void app.close().then(() => process.exit(0));
   });
 
-  process.on("SIGINT", async () => {
-    logger.log("SIGINT received — shutting down gracefully...");
-    await app.close();
-    process.exit(0);
+  process.on('SIGINT', () => {
+    logger.log('SIGINT received ï¿½ shutting down gracefully...');
+    void app.close().then(() => process.exit(0));
   });
 }
 
-bootstrap();
+void bootstrap();

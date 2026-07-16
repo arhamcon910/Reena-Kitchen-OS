@@ -54,7 +54,12 @@ export class AuthService {
     return this.jwtService.sign(payload);
   }
 
-  private sanitize(user: { id: string; email: string; name: string | null; password: string }) {
+  private sanitize(user: {
+    id: string;
+    email: string;
+    name: string | null;
+    password: string;
+  }) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password, ...safe } = user;
     return safe;

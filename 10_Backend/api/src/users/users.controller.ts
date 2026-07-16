@@ -40,10 +40,7 @@ export class UsersController {
 
   @Patch('me')
   @ApiOperation({ summary: 'Update current user profile' })
-  update(
-    @Request() req: { user: { id: string } },
-    @Body() dto: UpdateUserDto,
-  ) {
+  update(@Request() req: { user: { id: string } }, @Body() dto: UpdateUserDto) {
     return this.usersService.update(req.user.id, dto);
   }
 

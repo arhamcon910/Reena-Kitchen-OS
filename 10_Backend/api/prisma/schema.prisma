@@ -2,6 +2,10 @@
 // Sprint S003 - PostgreSQL
 // PKG-0005 - Enterprise Authentication Platform: Session, tokens, audit, RBAC fields added
 // PKG-0006 - Organization & Multi-Tenancy: Organization, membership, invitations added
+// PKG-0007 - Enterprise User & Team Management: profile, contact, address, employment,
+//            preferences, presence, departments added
+// PKG-0008 - Kitchen Core Domain: household, household members, family member profile,
+//            kitchen, kitchen preferences, household settings added
 
 generator client {
   provider = "prisma-client-js"
@@ -37,6 +41,20 @@ enum AuditEventType {
   INVITATION_REJECTED
   MEMBER_REMOVED
   ORGANIZATION_SWITCHED
+  PROFILE_UPDATED
+  PASSWORD_CHANGED
+  HOUSEHOLD_CREATED
+  HOUSEHOLD_UPDATED
+  HOUSEHOLD_DELETED
+  HOUSEHOLD_ARCHIVED
+  HOUSEHOLD_RESTORED
+  HOUSEHOLD_MEMBER_ADDED
+  HOUSEHOLD_MEMBER_REMOVED
+  KITCHEN_CREATED
+  KITCHEN_UPDATED
+  KITCHEN_DELETED
+  KITCHEN_ARCHIVED
+  KITCHEN_RESTORED
 }
 
 enum OrgStatus {
@@ -66,6 +84,88 @@ enum InvitationStatus {
   CANCELLED
 }
 
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+enum MaritalStatus {
+  SINGLE
+  MARRIED
+  DIVORCED
+  WIDOWED
+  OTHER
+}
+
+enum BloodGroup {
+  A_POS
+  A_NEG
+  B_POS
+  B_NEG
+  AB_POS
+  AB_NEG
+  O_POS
+  O_NEG
+  UNKNOWN
+}
+
+enum AddressType {
+  HOME
+  OFFICE
+  OTHER
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERN
+  CONSULTANT
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  INACTIVE
+  ON_LEAVE
+  TERMINATED
+}
+
+enum PresenceStatus {
+  ONLINE
+  OFFLINE
+  AWAY
+  BUSY
+}
+
+enum ArchiveStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum HouseholdRole {
+  HEAD
+  ADULT
+  CHILD
+  GUEST
+}
+
+enum AgeGroup {
+  INFANT
+  CHILD
+  TEEN
+  ADULT
+  SENIOR
+}
+
+enum KitchenType {
+  MAIN
+  OUTDOOR
+  COMMERCIAL
+  OTHER
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -87,14 +187,24 @@ model User {
   auditEvents             AuditEvent[]
   organizationMemberships OrganizationMember[]
 
+  profile     UserProfile?
+  contact     UserContact?
+  addresses   UserAddress[]
+  preferences UserPreferences?
+  presence    UserPresence?
+  employments UserEmployment[] @relation("EmploymentUser")
+  managedEmployments UserEmployment[] @relation("EmploymentManager")
+
+  householdMemberships HouseholdMember[]
+
   @@map("users")
 }
 
-/// A Session represents one logged-in device/client. It IS the refresh token
-/// record: `currentTokenHash` is the SHA-256 hash of the refresh token the
-/// client currently holds. `previousTokenHash` retains the immediately prior
-/// hash so a replayed (already-rotated-out) token can be detected and the
-/// whole session revoked, rather than silently accepted or silently rejected.
+// A Session represents one logged-in device/client. It IS the refresh token
+// record: currentTokenHash is the SHA-256 hash of the refresh token the
+// client currently holds. previousTokenHash retains the immediately prior
+// hash so a replayed (already-rotated-out) token can be detected and the
+// whole session revoked, rather than silently accepted or silently rejected.
 model Session {
   id        String   @id @default(uuid())
   userId    String   @map("user_id")
@@ -237,4 +347,288 @@ model OrganizationInvitation {
   @@index([organizationId])
   @@index([email])
   @@map("organization_invitations")
+}
+
+// Global (not organization-scoped) personal profile information.
+// isActive is the platform-wide account-activation flag used by bulk
+// activate/deactivate operations and analytics -- kept here rather than on
+// User itself to avoid touching the auth-owned model.
+model UserProfile {
+  id             String @id @default(cuid())
+  userId         String @unique @map("user_id")
+
+  firstName      String?        @map("first_name")
+  middleName     String?        @map("middle_name")
+  lastName       String?        @map("last_name")
+  displayName    String?        @map("display_name")
+  avatarUrl      String?        @map("avatar_url")
+  gender         Gender?
+  dateOfBirth    DateTime?      @map("date_of_birth")
+  maritalStatus  MaritalStatus? @map("marital_status")
+  bloodGroup     BloodGroup?    @map("blood_group")
+  nationality    String?
+  language       String?
+  timezone       String?
+  biography      String?
+
+  isActive       Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+// Global contact details. Primary email lives on User (auth-owned) and is
+// intentionally not duplicated here.
+model UserContact {
+  id                   String  @id @default(cuid())
+  userId               String  @unique @map("user_id")
+
+  secondaryEmail       String? @map("secondary_email")
+  primaryMobile        String? @map("primary_mobile")
+  secondaryMobile      String? @map("secondary_mobile")
+  whatsapp             String?
+  emergencyContactName String? @map("emergency_contact_name")
+  emergencyPhone       String? @map("emergency_phone")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_contacts")
+}
+
+model UserAddress {
+  id        String      @id @default(cuid())
+  userId    String      @map("user_id")
+  type      AddressType @default(HOME)
+
+  line1     String?
+  line2     String?
+  city      String?
+  state     String?
+  country   String?
+  pincode   String?
+  latitude  Float?
+  longitude Float?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_addresses")
+}
+
+// Departments are organization-scoped, but organizationId is a plain
+// scalar reference (no Prisma @relation to Organization) -- adding a proper
+// relation would require a back-relation field on the Organization model,
+// which is off-limits to modify in this package.
+model Department {
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  name           String
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  employments UserEmployment[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@map("departments")
+}
+
+// Organization-scoped employment record for a user. organizationId is a
+// plain scalar reference for the same reason as Department above.
+model UserEmployment {
+  id             String  @id @default(cuid())
+  userId         String  @map("user_id")
+  organizationId String  @map("organization_id")
+  departmentId   String? @map("department_id")
+  managerId      String? @map("manager_id")
+
+  designation    String?
+  employeeId     String?          @map("employee_id")
+  joiningDate    DateTime?        @map("joining_date")
+  employmentType EmploymentType?  @map("employment_type")
+  status         EmploymentStatus @default(ACTIVE)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user       User        @relation("EmploymentUser", fields: [userId], references: [id], onDelete: Cascade)
+  manager    User?       @relation("EmploymentManager", fields: [managerId], references: [id], onDelete: SetNull)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+  @@index([managerId])
+  @@map("user_employments")
+}
+
+model UserPreferences {
+  id     String @id @default(cuid())
+  userId String @unique @map("user_id")
+
+  theme                String @default("light")
+  language             String @default("en")
+  dateFormat           String @default("YYYY-MM-DD") @map("date_format")
+  timeFormat           String @default("24h") @map("time_format")
+  timezone             String @default("UTC")
+  notificationSettings Json   @default("{}") @map("notification_settings")
+  dashboardLayout      Json   @default("{}") @map("dashboard_layout")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+model UserPresence {
+  id         String         @id @default(cuid())
+  userId     String         @unique @map("user_id")
+  status     PresenceStatus @default(OFFLINE)
+  lastSeenAt DateTime       @default(now()) @map("last_seen_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_presence")
+}
+
+// Household is organization-scoped, but organizationId is a plain scalar
+// reference (no Prisma @relation to Organization), same reasoning as
+// Department/UserEmployment above.
+model Household {
+  id             String        @id @default(cuid())
+  organizationId String        @map("organization_id")
+  name           String
+  description    String?
+  status         ArchiveStatus @default(ACTIVE)
+  timezone       String?
+
+  createdBy String  @map("created_by")
+  updatedBy String? @map("updated_by")
+
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  members  HouseholdMember[]
+  kitchens Kitchen[]
+  settings HouseholdSettings?
+
+  @@index([organizationId])
+  @@map("households")
+}
+
+model HouseholdMember {
+  id          String        @id @default(cuid())
+  householdId String        @map("household_id")
+  userId      String        @map("user_id")
+  role        HouseholdRole @default(ADULT)
+  invitedBy   String?       @map("invited_by")
+  isPrimary   Boolean       @default(false) @map("is_primary")
+  active      Boolean       @default(true)
+
+  joinedAt DateTime @default(now()) @map("joined_at")
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  profile FamilyMemberProfile?
+
+  @@unique([householdId, userId])
+  @@index([userId])
+  @@map("household_members")
+}
+
+// Kitchen-domain-specific profile for a household member (age group, dietary
+// restrictions, allergies, favorite cuisines) -- distinct from PKG-0007's
+// UserProfile, which is the global platform-wide profile.
+model FamilyMemberProfile {
+  id                  String   @id @default(cuid())
+  householdMemberId   String   @unique @map("household_member_id")
+
+  relationship        String?
+  ageGroup            AgeGroup @default(ADULT) @map("age_group")
+  dietaryRestrictions Json     @default("[]") @map("dietary_restrictions")
+  allergies           Json     @default("[]")
+  favoriteCuisines    Json     @default("[]") @map("favorite_cuisines")
+  notes               String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  householdMember HouseholdMember @relation(fields: [householdMemberId], references: [id], onDelete: Cascade)
+
+  @@map("family_member_profiles")
+}
+
+model Kitchen {
+  id             String        @id @default(cuid())
+  householdId    String        @map("household_id")
+  organizationId String        @map("organization_id")
+  name           String
+  type           KitchenType   @default(MAIN)
+  location       String?
+  status         ArchiveStatus @default(ACTIVE)
+
+  createdBy String  @map("created_by")
+  updatedBy String? @map("updated_by")
+
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  household   Household            @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  preferences KitchenPreferences?
+
+  @@index([householdId])
+  @@index([organizationId])
+  @@map("kitchens")
+}
+
+model KitchenPreferences {
+  id       String @id @default(cuid())
+  kitchenId String @unique @map("kitchen_id")
+
+  cuisineTypes       Json             @default("[]") @map("cuisine_types")
+  measurementUnits   MeasurementUnits @default(METRIC) @map("measurement_units")
+  equipmentAvailable Json             @default("[]") @map("equipment_available")
+  preferredBrands    Json             @default("[]") @map("preferred_brands")
+  cookingSkillLevel  String?          @map("cooking_skill_level")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  kitchen Kitchen @relation(fields: [kitchenId], references: [id], onDelete: Cascade)
+
+  @@map("kitchen_preferences")
+}
+
+model HouseholdSettings {
+  id          String @id @default(cuid())
+  householdId String @unique @map("household_id")
+
+  mealPlanningEnabled      Boolean @default(true) @map("meal_planning_enabled")
+  shoppingListAutoGenerate Boolean @default(false) @map("shopping_list_auto_generate")
+  notificationPreferences  Json    @default("{}") @map("notification_preferences")
+  weekStartDay             String  @default("MONDAY") @map("week_start_day")
+  defaultServingSize       Int     @default(4) @map("default_serving_size")
+  currency                 String  @default("USD")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@map("household_settings")
 }

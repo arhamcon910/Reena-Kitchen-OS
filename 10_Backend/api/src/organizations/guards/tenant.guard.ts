@@ -4,12 +4,12 @@ import {
   ExecutionContext,
   BadRequestException,
   ForbiddenException,
-} from "@nestjs/common";
-import { Request } from "express";
-import { OrganizationMember } from "@prisma/client";
-import { PrismaService } from "../../prisma/prisma.service";
+} from '@nestjs/common';
+import { Request } from 'express';
+import { OrganizationMember } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
 
-declare module "express" {
+declare module 'express' {
   interface Request {
     membership?: OrganizationMember;
   }
@@ -43,11 +43,14 @@ export class TenantGuard implements CanActivate {
   constructor(private readonly prisma: PrismaService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const req = context.switchToHttp().getRequest<Request & { user?: RequestUser }>();
+    const req = context
+      .switchToHttp()
+      .getRequest<Request & { user?: RequestUser }>();
 
-    const organizationId = firstValue(req.params?.organizationId) || req.organizationId;
+    const organizationId =
+      firstValue(req.params?.organizationId) || req.organizationId;
     if (!organizationId) {
-      throw new BadRequestException("Organization context required");
+      throw new BadRequestException('Organization context required');
     }
 
     const organization =
@@ -58,10 +61,10 @@ export class TenantGuard implements CanActivate {
           });
 
     if (!organization) {
-      throw new BadRequestException("Organization not found");
+      throw new BadRequestException('Organization not found');
     }
     if (!req.user) {
-      throw new ForbiddenException("Authentication required");
+      throw new ForbiddenException('Authentication required');
     }
 
     const membership = await this.prisma.organizationMember.findUnique({
@@ -74,10 +77,10 @@ export class TenantGuard implements CanActivate {
     });
 
     if (!membership) {
-      throw new ForbiddenException("You are not a member of this organization");
+      throw new ForbiddenException('You are not a member of this organization');
     }
 
-    if (organization.status !== "ACTIVE") {
+    if (organization.status !== 'ACTIVE') {
       throw new ForbiddenException(
         `Organization is ${organization.status.toLowerCase()}`,
       );

@@ -1,15 +1,19 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from 'nestjs-pino';
 import helmet from 'helmet';
+import { join } from 'path';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { AppConfigService } from './config/app-config.service';
 import { setupSwagger } from './config/swagger.config';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+  });
 
   // -- Structured logging (nestjs-pino) -------------------------------------
   const logger = app.get(Logger);
@@ -42,6 +46,9 @@ async function bootstrap(): Promise<void> {
   // -- Global exception filter -------------------------------------------------
   app.useGlobalFilters(new GlobalExceptionFilter());
 
+  // -- Static assets (PKG-0007: uploaded avatars) -------------------------------
+  app.useStaticAssets(join(process.cwd(), 'uploads'), { prefix: '/uploads/' });
+
   // -- Swagger (src/config/swagger.config.ts) -----------------------------------
   setupSwagger(app, app.get(ConfigService));
 
@@ -57,12 +64,12 @@ async function bootstrap(): Promise<void> {
 
   // -- Graceful shutdown -----------------------------------------------------------
   process.on('SIGTERM', () => {
-    logger.log('SIGTERM received � shutting down gracefully...');
+    logger.log('SIGTERM received -- shutting down gracefully...');
     void app.close().then(() => process.exit(0));
   });
 
   process.on('SIGINT', () => {
-    logger.log('SIGINT received � shutting down gracefully...');
+    logger.log('SIGINT received -- shutting down gracefully...');
     void app.close().then(() => process.exit(0));
   });
 }
